@@ -1,0 +1,110 @@
+#include <Atom/Features/SrgSemantics.azsli>
+
+ShaderResourceGroup PassSrg : SRG_PerPass
+{
+    RWTexture2D<float4> m_inputOutput;
+    Texture2D<float> m_depthTexture;
+    Texture2D<float4> m_noiseTexture;
+    float m_amount;
+    float m_strength;
+    float m_fps;
+    float m_threshold;
+    float m_thickness;
+    float m_darkness;
+    float m_maxDistance;
+    float2 m_noiseScale;
+    bool m_useNoiseTexture;
+    float m_time;
+}
+
+float HashNoise(float2 value)
+{
+    const float2 hashInput = float2(
+        dot(value, float2(127.1f, 311.7f)),
+        dot(value, float2(269.5f, 183.3f)));
+    return frac(sin(hashInput.x + hashInput.y) * 43758.5453f);
+}
+
+float SampleNoise(float2 uv, float frame)
+{
+    const float2 animatedUv = frac(
+        uv * max(PassSrg::m_noiseScale, float2(0.001f, 0.001f)) +
+        frame * float2(0.6180339f, 0.4142136f));
+
+    if (PassSrg::m_useNoiseTexture)
+    {
+        uint noiseWidth;
+        uint noiseHeight;
+        PassSrg::m_noiseTexture.GetDimensions(noiseWidth, noiseHeight);
+        const int2 noisePixel = int2(animatedUv * float2(noiseWidth, noiseHeight)) % int2(noiseWidth, noiseHeight);
+        return PassSrg::m_noiseTexture.Load(int3(noisePixel, 0)).r;
+    }
+
+    return HashNoise(floor(animatedUv * 64.0f) + frame * float2(17.0f, 29.0f));
+}
+
+float DepthCurvature(float centerDepth, float negativeSampleDepth, float positiveSampleDepth)
+{
+    const float secondDerivative = abs(negativeSampleDepth + positiveSampleDepth - 2.0f * centerDepth);
+    return secondDerivative / max(centerDepth, 0.001f);
+}
+
+float DetectDepthEdge(int2 pixel, int2 maxPixel)
+{
+    const float centerDepth = PassSrg::m_depthTexture.Load(int3(pixel, 0));
+    const float distanceScale = sqrt(10.0f / max(centerDepth, 10.0f));
+    const int radius = clamp((int)round(PassSrg::m_thickness * distanceScale), 1, 4);
+
+    const float leftDepth = PassSrg::m_depthTexture.Load(int3(clamp(pixel + int2(-radius, 0), int2(0, 0), maxPixel), 0));
+    const float rightDepth = PassSrg::m_depthTexture.Load(int3(clamp(pixel + int2(radius, 0), int2(0, 0), maxPixel), 0));
+    const float upDepth = PassSrg::m_depthTexture.Load(int3(clamp(pixel + int2(0, -radius), int2(0, 0), maxPixel), 0));
+    const float downDepth = PassSrg::m_depthTexture.Load(int3(clamp(pixel + int2(0, radius), int2(0, 0), maxPixel), 0));
+    const float upLeftDepth = PassSrg::m_depthTexture.Load(int3(clamp(pixel + int2(-radius, -radius), int2(0, 0), maxPixel), 0));
+    const float downRightDepth = PassSrg::m_depthTexture.Load(int3(clamp(pixel + int2(radius, radius), int2(0, 0), maxPixel), 0));
+    const float upRightDepth = PassSrg::m_depthTexture.Load(int3(clamp(pixel + int2(radius, -radius), int2(0, 0), maxPixel), 0));
+    const float downLeftDepth = PassSrg::m_depthTexture.Load(int3(clamp(pixel + int2(-radius, radius), int2(0, 0), maxPixel), 0));
+
+    float edgeStrength = DepthCurvature(centerDepth, leftDepth, rightDepth);
+    edgeStrength = max(edgeStrength, DepthCurvature(centerDepth, upDepth, downDepth));
+    edgeStrength = max(edgeStrength, DepthCurvature(centerDepth, upLeftDepth, downRightDepth));
+    edgeStrength = max(edgeStrength, DepthCurvature(centerDepth, upRightDepth, downLeftDepth));
+
+    const float farthestNeighbor = max(
+        max(max(leftDepth, rightDepth), max(upDepth, downDepth)),
+        max(max(upLeftDepth, downRightDepth), max(upRightDepth, downLeftDepth)));
+    const float foregroundDifference = max(farthestNeighbor - centerDepth, 0.0f) / max(centerDepth, 0.001f);
+    const float foregroundMask = smoothstep(PassSrg::m_threshold, PassSrg::m_threshold * 2.0f, foregroundDifference);
+    const float edge = smoothstep(PassSrg::m_threshold, PassSrg::m_threshold * 2.0f, edgeStrength) * foregroundMask;
+    const float distanceFade = 1.0f - smoothstep(
+        PassSrg::m_maxDistance * 0.75f,
+        PassSrg::m_maxDistance,
+        centerDepth);
+    return edge * distanceFade;
+}
+
+[numthreads(8, 8, 1)]
+void MainCS(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint width;
+    uint height;
+    PassSrg::m_inputOutput.GetDimensions(width, height);
+
+    if (dispatchId.x >= width || dispatchId.y >= height)
+    {
+        return;
+    }
+
+    const int2 pixel = int2(dispatchId.xy);
+    const int2 maxPixel = int2(width - 1, height - 1);
+    const float2 uv = (float2(pixel) + 0.5f) / float2(width, height);
+    const float frame = floor(PassSrg::m_time * max(PassSrg::m_fps, 0.01f));
+    const float angle = SampleNoise(uv, frame) * 6.2831853f;
+    const float2 offset = float2(cos(angle), sin(angle)) * PassSrg::m_strength;
+    const int2 displacedPixel = clamp(pixel + int2(round(offset)), int2(0, 0), maxPixel);
+
+    const float edge = DetectDepthEdge(displacedPixel, maxPixel);
+    const float4 centerColor = PassSrg::m_inputOutput[pixel];
+    const float3 edgeColor = centerColor.rgb * (1.0f - saturate(PassSrg::m_darkness));
+    const float blend = saturate(PassSrg::m_amount) * edge;
+    PassSrg::m_inputOutput[pixel] = float4(lerp(centerColor.rgb, edgeColor, blend), centerColor.a);
+}

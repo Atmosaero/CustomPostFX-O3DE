@@ -1,0 +1,35 @@
+{
+    "Properties": [
+        {
+            "Name": "m_overlayTexture",
+            "DisplayName": "Overlay Texture",
+            "Type": "Texture2D"
+        },
+        {
+            "Name": "m_useTexture",
+            "DisplayName": "Use Texture",
+            "Type": "Bool",
+            "DefaultBool": false
+        },
+        {
+            "Name": "m_tint",
+            "DisplayName": "Tint",
+            "Type": "Color",
+            "DefaultVector": [1.0, 0.65, 0.35, 1.0]
+        },
+        {
+            "Name": "m_uvScale",
+            "DisplayName": "UV Scale",
+            "Type": "Vector2",
+            "DefaultVector": [1.0, 1.0]
+        },
+        {
+            "Name": "m_amount",
+            "DisplayName": "Amount",
+            "Type": "Float",
+            "Default": 1.0,
+            "Min": 0.0,
+            "Max": 1.0
+        }
+    ]
+}

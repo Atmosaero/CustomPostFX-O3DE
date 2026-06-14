@@ -1,0 +1,26 @@
+{
+    "Type": "JsonSerialization",
+    "Version": 1,
+    "ClassName": "PassRequest",
+    "ClassData": {
+        "Name": "CustomPostFXInvertPass",
+        "TemplateName": "CustomPostFXInvertTemplate",
+        "Enabled": false,
+        "Connections": [
+            {
+                "LocalSlot": "InputOutput",
+                "AttachmentRef": {
+                    "Pass": "PostProcessPass",
+                    "Attachment": "Output"
+                }
+            },
+            {
+                "LocalSlot": "DepthLinear",
+                "AttachmentRef": {
+                    "Pass": "PipelineGlobal",
+                    "Attachment": "DepthLinear"
+                }
+            }
+        ]
+    }
+}

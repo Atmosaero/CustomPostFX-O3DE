@@ -1,0 +1,44 @@
+{
+    "Properties": [
+        {
+            "Name": "m_amount",
+            "DisplayName": "Amount",
+            "Type": "Float",
+            "Default": 1.0,
+            "Min": 0.0,
+            "Max": 1.0
+        },
+        {
+            "Name": "m_threshold",
+            "DisplayName": "Depth Threshold",
+            "Type": "Float",
+            "Default": 0.015,
+            "Min": 0.001,
+            "Max": 0.1
+        },
+        {
+            "Name": "m_thickness",
+            "DisplayName": "Thickness",
+            "Type": "Float",
+            "Default": 1.0,
+            "Min": 1.0,
+            "Max": 4.0
+        },
+        {
+            "Name": "m_darkness",
+            "DisplayName": "Darkness",
+            "Type": "Float",
+            "Default": 1.0,
+            "Min": 0.0,
+            "Max": 1.0
+        },
+        {
+            "Name": "m_maxDistance",
+            "DisplayName": "Max Distance",
+            "Type": "Float",
+            "Default": 75.0,
+            "Min": 5.0,
+            "Max": 500.0
+        }
+    ]
+}

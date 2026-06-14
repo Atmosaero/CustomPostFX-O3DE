@@ -1,0 +1,12 @@
+{
+    "Properties": [
+        {
+            "Name": "m_amount",
+            "DisplayName": "Amount",
+            "Type": "Float",
+            "Default": 1.0,
+            "Min": 0.0,
+            "Max": 1.0
+        }
+    ]
+}

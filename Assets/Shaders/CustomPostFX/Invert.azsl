@@ -1,0 +1,24 @@
+#include <Atom/Features/SrgSemantics.azsli>
+
+ShaderResourceGroup PassSrg : SRG_PerPass
+{
+    RWTexture2D<float4> m_inputOutput;
+    float m_amount;
+}
+
+[numthreads(8, 8, 1)]
+void MainCS(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint width;
+    uint height;
+    PassSrg::m_inputOutput.GetDimensions(width, height);
+
+    if (dispatchId.x >= width || dispatchId.y >= height)
+    {
+        return;
+    }
+
+    float4 color = PassSrg::m_inputOutput[dispatchId.xy];
+    color.rgb = lerp(color.rgb, 1.0f - color.rgb, saturate(PassSrg::m_amount));
+    PassSrg::m_inputOutput[dispatchId.xy] = color;
+}

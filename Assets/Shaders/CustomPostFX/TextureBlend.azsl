@@ -1,0 +1,43 @@
+#include <Atom/Features/SrgSemantics.azsli>
+
+ShaderResourceGroup PassSrg : SRG_PerPass
+{
+    RWTexture2D<float4> m_inputOutput;
+    Texture2D<float4> m_overlayTexture;
+    float4 m_tint;
+    float2 m_uvScale;
+    float m_amount;
+    bool m_useTexture;
+}
+
+[numthreads(8, 8, 1)]
+void MainCS(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint width;
+    uint height;
+    PassSrg::m_inputOutput.GetDimensions(width, height);
+
+    if (dispatchId.x >= width || dispatchId.y >= height)
+    {
+        return;
+    }
+
+    float4 sourceColor = PassSrg::m_inputOutput[dispatchId.xy];
+    float4 effectColor = PassSrg::m_tint;
+
+    if (PassSrg::m_useTexture)
+    {
+        uint textureWidth;
+        uint textureHeight;
+        PassSrg::m_overlayTexture.GetDimensions(textureWidth, textureHeight);
+
+        const float2 safeScale = max(abs(PassSrg::m_uvScale), float2(0.001f, 0.001f));
+        const float2 uv = frac((float2(dispatchId.xy) / float2(width, height)) * safeScale);
+        const int2 texturePixel = min(int2(uv * float2(textureWidth, textureHeight)), int2(textureWidth - 1, textureHeight - 1));
+        effectColor *= PassSrg::m_overlayTexture.Load(int3(texturePixel, 0));
+    }
+
+    const float blend = saturate(PassSrg::m_amount) * saturate(effectColor.a);
+    sourceColor.rgb = lerp(sourceColor.rgb, sourceColor.rgb * effectColor.rgb, blend);
+    PassSrg::m_inputOutput[dispatchId.xy] = sourceColor;
+}

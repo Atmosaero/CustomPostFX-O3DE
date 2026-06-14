@@ -1,0 +1,35 @@
+{
+    "Type": "JsonSerialization",
+    "Version": 1,
+    "ClassName": "PassAsset",
+    "ClassData": {
+        "PassTemplate": {
+            "Name": "CustomPostFXInvertTemplate",
+            "PassClass": "CustomPostFXComputePass",
+            "Slots": [
+                {
+                    "Name": "InputOutput",
+                    "ShaderInputName": "m_inputOutput",
+                    "SlotType": "InputOutput",
+                    "ScopeAttachmentUsage": "Shader",
+                    "LoadStoreAction": {
+                        "LoadAction": "Load"
+                    }
+                },
+                {
+                    "Name": "DepthLinear",
+                    "ShaderInputName": "m_depthTexture",
+                    "SlotType": "Input",
+                    "ScopeAttachmentUsage": "Shader"
+                }
+            ],
+            "PassData": {
+                "$type": "ComputePassData",
+                "ShaderAsset": {
+                    "FilePath": "Shaders/CustomPostFX/Invert.shader"
+                },
+                "FullscreenDispatch": true
+            }
+        }
+    }
+}
